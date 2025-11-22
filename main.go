@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"go-algorove/sounds"
 	"math"
 	"time"
 
@@ -39,11 +40,66 @@ func (s *SineWave) Err() error {
 func main() {
 	sampleRate := beep.SampleRate(44100)
 	speaker.Init(sampleRate, sampleRate.N(time.Second/10))
-	fmt.Println("=== Listening to 441Hz SineWave ===")
 
-	sine := NewSineWave(sampleRate, 440)
-	speaker.Play(beep.Take(sampleRate.N(3*time.Second), sine))
+	fmt.Println("Go-Algorave - Simple 4/4 Beat")
+	fmt.Println("120 BPM で4つ打ちビートを再生します...")
+	fmt.Println("Ctrl+C で終了")
 
-	time.Sleep(5 * time.Second)
-	fmt.Println("Done...")
+	bpm := 150.0
+	beatDuration := time.Duration(60.0/bpm*1000) * time.Millisecond
+
+	// 16ステップのパターン（1小節）
+	kickPattern := []int{1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0}
+	snarePattern := []int{0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0}
+	hihatPattern := []int{1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0}
+	bassPattern := []int{0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0}
+
+	step := 0
+
+	for {
+		fmt.Printf("Step %02d: ", step+1)
+
+		var patterns []beep.Streamer
+
+		if kickPattern[step] == 1 {
+			patterns = append(patterns, sounds.NewKick(sampleRate))
+			fmt.Print("K ")
+		} else {
+			fmt.Print("- ")
+		}
+
+		if snarePattern[step] == 1 {
+			patterns = append(patterns, sounds.NewSnare(sampleRate))
+			fmt.Print("S ")
+		} else {
+			fmt.Print("- ")
+		}
+
+		if hihatPattern[step] == 1 {
+			patterns = append(patterns, sounds.NewHiHat(sampleRate, true))
+			fmt.Print("H")
+		} else {
+			fmt.Print("-")
+		}
+
+		if bassPattern[step] == 1 {
+			noteIndex := step / 4
+			if noteIndex < len(bassPattern) {
+				bass := sounds.NewBassFromMIDI(sampleRate, 36, time.Millisecond*300)
+				patterns = append(patterns, bass)
+				fmt.Print("B ")
+			}
+		} else {
+			fmt.Print("- ")
+		}
+
+		fmt.Println()
+
+		if len(patterns) > 0 {
+			speaker.Play(beep.Mix(patterns...))
+		}
+
+		time.Sleep(beatDuration / 4)
+		step = (step + 1) % 16
+	}
 }
